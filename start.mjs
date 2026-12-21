@@ -1,0 +1,11 @@
+import http from 'node:http';
+import {readFile,stat} from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {networkInterfaces} from 'node:os';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'dist');
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.ico':'image/x-icon'};
+const server=http.createServer(async(req,res)=>{try{if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405);return res.end();}let pathname;try{pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);}catch{res.writeHead(400);return res.end();}if(pathname.includes('\0')){res.writeHead(400);return res.end();}let file=path.resolve(root,'.'+pathname);if(file!==root&&!file.startsWith(root+path.sep)){res.writeHead(403);return res.end();}if((await stat(file).catch(()=>null))?.isDirectory())file=path.join(file,'index.html');const data=await readFile(file).catch(()=>null);if(!data){res.writeHead(404);return res.end('Not found');}res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'});res.end(req.method==='HEAD'?undefined:data);}catch{res.writeHead(500);res.end('Server error');}});
+const port=Number(process.env.SWEET_SHOP_PORT||4173);
+server.on('error',e=>{console.error(e.code==='EADDRINUSE'?`Port ${port} is already in use. Close the other demo window, then start again.`:e.message);process.exitCode=1;});
+server.listen(port,'0.0.0.0',()=>{console.log('\n  Green Waffle - Seven Days\n');console.log(`  This computer: http://localhost:${port}`);console.log('  iPhone / iPad on the same Wi-Fi:');try{for(const items of Object.values(networkInterfaces()))for(const item of items||[])if(item.family==='IPv4'&&!item.internal)console.log(`    http://${item.address}:${port}`);}catch{console.log('    Use ipconfig to find your Wi-Fi IPv4 address, then add :'+port);}console.log('\n  Keep this window open while playing. Press Ctrl+C to stop.\n');});
